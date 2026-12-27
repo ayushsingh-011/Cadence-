@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, role track, theme preference, streak, and daily-capped XP state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Display name shown in profile and arena." },
+        "role": { "type": "string", "enum": ["Student", "Developer", "Founder", "Creator", "Self-Learner", "Operator"] },
+        "primaryGoal": { "type": "string", "description": "User's primary execution objective." },
+        "themePref": { "type": "string", "enum": ["OBSIDIAN", "OLED"] },
+        "onboarded": { "type": "boolean", "description": "Whether onboarding role selection is complete." },
+        "dailyXp": { "type": "integer", "description": "XP earned today, anti-cheat capped at 300." },
+        "dailyXpDate": { "type": "string", "description": "YYYY-MM-DD key for dailyXp cap." },
+        "totalMonthlyXp": { "type": "integer", "description": "Accumulated XP for the active calendar month." },
+        "monthlyXpMonth": { "type": "string", "description": "YYYY-MM key for active monthly XP." },
+        "currentStreak": { "type": "integer", "description": "Consecutive active execution days." },
+        "lastActiveDate": { "type": "string", "description": "YYYY-MM-DD of most recent completion." },
+        "customTracks": { "type": "array", "description": "User's customizable focus track names (max 6)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "role", "themePref", "onboarded", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "A single execution time block or focus track task.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Short action title." },
+        "description": { "type": "string", "description": "Actionable instructions or details." },
+        "track": { "type": "string", "description": "Focus track category name." },
+        "blockType": { "type": "string", "enum": ["DEEP_WORK", "ADMIN", "RECOVERY", "HABIT", "MICRO_TASK"] },
+        "energyLevel": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "scheduledDate": { "type": "string", "description": "YYYY-MM-DD date key." },
+        "startTime": { "type": "string", "description": "Optional HH:mm start time." },
+        "durationMinutes": { "type": "integer", "description": "Planned duration in minutes (5..360)." },
+        "priority": { "type": "integer", "description": "Execution priority 1 (highest) to 5." },
+        "completed": { "type": "boolean", "description": "Whether the task is finished." },
+        "xpAwarded": { "type": "integer", "description": "XP awarded when completed (0..50)." },
+        "roadmapId": { "type": "string", "description": "Optional source clarity roadmap document ID." },
+        "sortOrder": { "type": "integer", "description": "Ordering position inside daily timeline." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "track", "blockType", "energyLevel", "scheduledDate", "durationMinutes", "priority", "completed", "xpAwarded", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "DailyRoutine": {
+      "title": "DailyRoutine",
+      "description": "AI-architected anti-burnout daily schedule metadata and active Do This Next guidance.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD date key." },
+        "rawBrainDump": { "type": "string", "description": "User's raw unstructured text dump." },
+        "agentStrategy": { "type": "string", "description": "Concise energy-matching rationale." },
+        "nextActionTitle": { "type": "string", "description": "Single concrete next action." },
+        "nextActionReason": { "type": "string", "description": "Why this action is highest momentum now." },
+        "burnoutRisk": { "type": "string", "enum": ["LOW", "MODERATE", "ELEVATED"] },
+        "totalPlannedMinutes": { "type": "integer", "description": "Total scheduled minutes." },
+        "recoveryMinutes": { "type": "integer", "description": "Mandatory recovery break minutes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["dateKey", "burnoutRisk", "totalPlannedMinutes", "recoveryMinutes", "createdAt", "updatedAt"]
+    },
+    "ClarityRoadmap": {
+      "title": "ClarityRoadmap",
+      "description": "Start-to-finish execution blueprint generated by the Clarity Agent.",
+      "type": "object",
+      "properties": {
+        "vagueGoal": { "type": "string", "description": "Original user ambition." },
+        "title": { "type": "string", "description": "Focused roadmap title." },
+        "subDomain": { "type": "string", "description": "Chosen specialization path." },
+        "currentLevel": { "type": "string", "description": "User's starting level." },
+        "dailyHours": { "type": "number", "description": "Committed daily hours." },
+        "endObjective": { "type": "string", "description": "Concrete exit criterion." },
+        "finishLineSummary": { "type": "string", "description": "Exact definition of done." },
+        "milestones": { "type": "array", "description": "Ordered milestones with finish lines, resources, and micro-tasks." },
+        "injectedToDaily": { "type": "boolean", "description": "Whether starter micro-tasks were added to Daily Goals." },
+        "progressPercent": { "type": "integer", "description": "Completion percentage 0..100." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["vagueGoal", "title", "subDomain", "currentLevel", "dailyHours", "endObjective", "finishLineSummary", "milestones", "injectedToDaily", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "WeeklyReport": {
+      "title": "WeeklyReport",
+      "description": "Automated 7-day execution and burnout-vs-momentum report.",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "description": "ISO week key like 2026-W52." },
+        "completionRate": { "type": "integer", "description": "Percent of planned tasks completed." },
+        "deepWorkHours": { "type": "number", "description": "Total deep work hours completed." },
+        "momentumScore": { "type": "integer", "description": "Execution momentum score 0..100." },
+        "burnoutScore": { "type": "integer", "description": "Burnout risk index 0..100." },
+        "completedCount": { "type": "integer", "description": "Completed tasks this week." },
+        "totalCount": { "type": "integer", "description": "Total planned tasks this week." },
+        "executiveSummary": { "type": "string", "description": "AI executive assessment." },
+        "nextWeekRecommendations": { "type": "array", "description": "Actionable recommendations for next week." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["weekKey", "completionRate", "deepWorkHours", "momentumScore", "burnoutScore", "completedCount", "totalCount", "executiveSummary", "nextWeekRecommendations", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Daily execution consistency heatmap entry.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD key." },
+        "completedTasks": { "type": "integer", "description": "Tasks finished on this date." },
+        "deepWorkMinutes": { "type": "integer", "description": "Deep work minutes completed." },
+        "recoveryMinutes": { "type": "integer", "description": "Recovery minutes completed." },
+        "xpEarned": { "type": "integer", "description": "Verified XP earned (max 300/day)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["dateKey", "completedTasks", "deepWorkMinutes", "recoveryMinutes", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII monthly competitive arena entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Entry owner UID." },
+        "monthKey": { "type": "string", "description": "Calendar month YYYY-MM." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "role": { "type": "string", "enum": ["Student", "Developer", "Founder", "Creator", "Self-Learner", "Operator"] },
+        "xp": { "type": "integer", "description": "Monthly verified XP (capped)." },
+        "streak": { "type": "integer", "description": "Active day streak." },
+        "completedTasks": { "type": "integer", "description": "Tasks completed this month." },
+        "listed": { "type": "boolean", "description": "Publicly listed in the monthly arena." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "monthKey", "displayName", "role", "xp", "streak", "completedTasks", "listed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and preferences owned by userId."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User's scheduled daily blocks and focus track tasks."
+    },
+    "/users/{userId}/daily_routines/{routineId}": {
+      "schema": { "$ref": "#/entities/DailyRoutine" },
+      "description": "AI-generated anti-burnout daily routines keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/ClarityRoadmap" },
+      "description": "Clarity Agent Start-to-Finish execution blueprints."
+    },
+    "/users/{userId}/weekly_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/WeeklyReport" },
+      "description": "Weekly executive execution and burnout reports."
+    },
+    "/users/{userId}/activity_logs/{dateKey}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Daily consistency heatmap logs."
+    },
+    "/leaderboards/{monthKey}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Non-PII monthly competitive arena rankings partitioned by YYYY-MM."
+    }
+  }
+}

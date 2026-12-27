@@ -1,0 +1,6 @@
+{
+  "name": "Cadence",
+  "description": "Autonomous AI execution agent, anti-burnout routine architect, goal clarity engine, and monthly competitive tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

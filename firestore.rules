@@ -1,0 +1,350 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(monthKey) {
+      return monthKey is string && monthKey.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidRole(role) {
+      return role in ['Student', 'Developer', 'Founder', 'Creator', 'Self-Learner', 'Operator'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        isValidRole(data.role) &&
+        (!('primaryGoal' in data) || (data.primaryGoal is string && data.primaryGoal.size() <= 200)) &&
+        data.themePref in ['OBSIDIAN', 'OLED'] &&
+        data.onboarded is bool &&
+        (!('dailyXp' in data) || (data.dailyXp is int && data.dailyXp >= 0 && data.dailyXp <= 300)) &&
+        (!('dailyXpDate' in data) || (data.dailyXpDate is string && data.dailyXpDate.size() <= 10)) &&
+        (!('totalMonthlyXp' in data) || (data.totalMonthlyXp is int && data.totalMonthlyXp >= 0 && data.totalMonthlyXp <= 100000)) &&
+        (!('monthlyXpMonth' in data) || (data.monthlyXpMonth is string && data.monthlyXpMonth.size() <= 7)) &&
+        (!('currentStreak' in data) || (data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650)) &&
+        (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 10)) &&
+        (!('customTracks' in data) || (data.customTracks is list && data.customTracks.size() <= 6 && (data.customTracks.size() == 0 || (data.customTracks[0] is string && data.customTracks[0].size() <= 40)))) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTaskItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        data.track is string && data.track.size() >= 1 && data.track.size() <= 40 &&
+        data.blockType in ['DEEP_WORK', 'ADMIN', 'RECOVERY', 'HABIT', 'MICRO_TASK'] &&
+        data.energyLevel in ['HIGH', 'MEDIUM', 'LOW'] &&
+        isValidDateKey(data.scheduledDate) &&
+        (!('startTime' in data) || (data.startTime is string && data.startTime.size() <= 5)) &&
+        data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        data.priority is int && data.priority >= 1 && data.priority <= 5 &&
+        data.completed is bool &&
+        data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 50 &&
+        (!('roadmapId' in data) || (data.roadmapId is string && data.roadmapId.size() <= 128)) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyRoutine(data) {
+      return isValidDateKey(data.dateKey) &&
+        (!('rawBrainDump' in data) || (data.rawBrainDump is string && data.rawBrainDump.size() <= 4000)) &&
+        (!('agentStrategy' in data) || (data.agentStrategy is string && data.agentStrategy.size() <= 500)) &&
+        (!('nextActionTitle' in data) || (data.nextActionTitle is string && data.nextActionTitle.size() <= 140)) &&
+        (!('nextActionReason' in data) || (data.nextActionReason is string && data.nextActionReason.size() <= 300)) &&
+        data.burnoutRisk in ['LOW', 'MODERATE', 'ELEVATED'] &&
+        data.totalPlannedMinutes is int && data.totalPlannedMinutes >= 0 && data.totalPlannedMinutes <= 1440 &&
+        data.recoveryMinutes is int && data.recoveryMinutes >= 0 && data.recoveryMinutes <= 720 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClarityRoadmap(data) {
+      return data.vagueGoal is string && data.vagueGoal.size() >= 1 && data.vagueGoal.size() <= 200 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subDomain is string && data.subDomain.size() >= 1 && data.subDomain.size() <= 120 &&
+        data.currentLevel is string && data.currentLevel.size() >= 1 && data.currentLevel.size() <= 60 &&
+        data.dailyHours is number && data.dailyHours >= 0.25 && data.dailyHours <= 12.0 &&
+        data.endObjective is string && data.endObjective.size() >= 1 && data.endObjective.size() <= 300 &&
+        data.finishLineSummary is string && data.finishLineSummary.size() >= 1 && data.finishLineSummary.size() <= 300 &&
+        data.milestones is list && data.milestones.size() <= 12 &&
+        (data.milestones.size() == 0 || data.milestones[0] is map) &&
+        data.injectedToDaily is bool &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeeklyReport(data) {
+      return data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16 &&
+        data.completionRate is int && data.completionRate >= 0 && data.completionRate <= 100 &&
+        data.deepWorkHours is number && data.deepWorkHours >= 0.0 && data.deepWorkHours <= 120.0 &&
+        data.momentumScore is int && data.momentumScore >= 0 && data.momentumScore <= 100 &&
+        data.burnoutScore is int && data.burnoutScore >= 0 && data.burnoutScore <= 100 &&
+        data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 1000 &&
+        data.totalCount is int && data.totalCount >= 0 && data.totalCount <= 1000 &&
+        data.executiveSummary is string && data.executiveSummary.size() <= 800 &&
+        data.nextWeekRecommendations is list && data.nextWeekRecommendations.size() <= 8 &&
+        (data.nextWeekRecommendations.size() == 0 || (data.nextWeekRecommendations[0] is string && data.nextWeekRecommendations[0].size() <= 240)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActivityLog(data) {
+      return isValidDateKey(data.dateKey) &&
+        data.completedTasks is int && data.completedTasks >= 0 && data.completedTasks <= 200 &&
+        data.deepWorkMinutes is int && data.deepWorkMinutes >= 0 && data.deepWorkMinutes <= 1440 &&
+        data.recoveryMinutes is int && data.recoveryMinutes >= 0 && data.recoveryMinutes <= 720 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 300 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data, monthKey, userId) {
+      return data.userId == userId &&
+        data.monthKey == monthKey &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        isValidRole(data.role) &&
+        data.xp is int && data.xp >= 0 && data.xp <= 100000 &&
+        data.streak is int && data.streak >= 0 && data.streak <= 3650 &&
+        data.completedTasks is int && data.completedTasks >= 0 && data.completedTasks <= 10000 &&
+        data.listed is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- USER PROFILE & PRIVATE SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'themePref', 'onboarded', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'role', 'primaryGoal', 'themePref', 'onboarded',
+          'dailyXp', 'dailyXpDate', 'totalMonthlyXp', 'monthlyXpMonth',
+          'currentStreak', 'lastActiveDate', 'customTracks', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'role', 'primaryGoal', 'themePref', 'onboarded', 'customTracks', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'dailyXp', 'dailyXpDate', 'totalMonthlyXp', 'monthlyXpMonth',
+            'currentStreak', 'lastActiveDate', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Tasks subcollection (timeline blocks + focus track tasks)
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(taskId) && isOwner(userId) &&
+          incoming().keys().hasAll([
+            'title', 'track', 'blockType', 'energyLevel', 'scheduledDate',
+            'durationMinutes', 'priority', 'completed', 'xpAwarded', 'sortOrder',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'title', 'description', 'track', 'blockType', 'energyLevel', 'scheduledDate',
+            'startTime', 'durationMinutes', 'priority', 'completed', 'xpAwarded',
+            'roadmapId', 'sortOrder', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTaskItem(incoming());
+
+        allow update: if isValidId(userId) && isValidId(taskId) && isOwner(userId) &&
+          isValidTaskItem(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'xpAwarded', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'track', 'blockType', 'energyLevel', 'scheduledDate',
+              'startTime', 'durationMinutes', 'priority', 'sortOrder', 'roadmapId', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // Daily anti-burnout routines
+      match /daily_routines/{routineId} {
+        allow get: if isValidId(userId) && isValidDateKey(routineId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidDateKey(routineId) && isOwner(userId) &&
+          incoming().keys().hasAll(['dateKey', 'burnoutRisk', 'totalPlannedMinutes', 'recoveryMinutes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'dateKey', 'rawBrainDump', 'agentStrategy', 'nextActionTitle',
+            'nextActionReason', 'burnoutRisk', 'totalPlannedMinutes', 'recoveryMinutes',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().dateKey == routineId &&
+          isValidDailyRoutine(incoming());
+
+        allow update: if isValidId(userId) && isValidDateKey(routineId) && isOwner(userId) &&
+          isValidDailyRoutine(incoming()) &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rawBrainDump', 'agentStrategy', 'nextActionTitle', 'nextActionReason',
+            'burnoutRisk', 'totalPlannedMinutes', 'recoveryMinutes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidDateKey(routineId) && isOwner(userId);
+      }
+
+      // Clarity Agent roadmaps
+      match /roadmaps/{roadmapId} {
+        allow get: if isValidId(userId) && isValidId(roadmapId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(roadmapId) && isOwner(userId) &&
+          incoming().keys().hasAll([
+            'vagueGoal', 'title', 'subDomain', 'currentLevel', 'dailyHours',
+            'endObjective', 'finishLineSummary', 'milestones', 'injectedToDaily',
+            'progressPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'vagueGoal', 'title', 'subDomain', 'currentLevel', 'dailyHours',
+            'endObjective', 'finishLineSummary', 'milestones', 'injectedToDaily',
+            'progressPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidClarityRoadmap(incoming());
+
+        allow update: if isValidId(userId) && isValidId(roadmapId) && isOwner(userId) &&
+          isValidClarityRoadmap(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'milestones', 'injectedToDaily', 'progressPercent', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(roadmapId) && isOwner(userId);
+      }
+
+      // Weekly executive reports
+      match /weekly_reports/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(reportId) && isOwner(userId) &&
+          incoming().keys().hasAll([
+            'weekKey', 'completionRate', 'deepWorkHours', 'momentumScore', 'burnoutScore',
+            'completedCount', 'totalCount', 'executiveSummary', 'nextWeekRecommendations',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'weekKey', 'completionRate', 'deepWorkHours', 'momentumScore', 'burnoutScore',
+            'completedCount', 'totalCount', 'executiveSummary', 'nextWeekRecommendations',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidWeeklyReport(incoming());
+
+        allow update: if isValidId(userId) && isValidId(reportId) && isOwner(userId) &&
+          isValidWeeklyReport(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'completionRate', 'deepWorkHours', 'momentumScore', 'burnoutScore',
+            'completedCount', 'totalCount', 'executiveSummary', 'nextWeekRecommendations',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+      }
+
+      // Daily consistency heatmap activity logs
+      match /activity_logs/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId) &&
+          incoming().keys().hasAll(['dateKey', 'completedTasks', 'deepWorkMinutes', 'recoveryMinutes', 'xpEarned', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['dateKey', 'completedTasks', 'deepWorkMinutes', 'recoveryMinutes', 'xpEarned', 'createdAt', 'updatedAt']) &&
+          incoming().dateKey == dateKey &&
+          isValidActivityLog(incoming());
+
+        allow update: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId) &&
+          isValidActivityLog(incoming()) &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedTasks', 'deepWorkMinutes', 'recoveryMinutes', 'xpEarned', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+      }
+    }
+
+    // --- PUBLIC NON-PII MONTHLY COMPETITIVE LEADERBOARD ---
+    match /leaderboards/{monthKey}/entries/{userId} {
+      allow get: if isValidMonthKey(monthKey) && isValidId(userId) && isSignedIn() && existing().listed == true;
+      allow list: if isValidMonthKey(monthKey) && isSignedIn() && resource.data.listed == true;
+
+      allow create: if isValidMonthKey(monthKey) && isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'monthKey', 'displayName', 'role', 'xp', 'streak', 'completedTasks', 'listed', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'monthKey', 'displayName', 'role', 'xp', 'streak', 'completedTasks', 'listed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidLeaderboardEntry(incoming(), monthKey, userId) &&
+        incoming().xp <= 300;
+
+      allow update: if isValidMonthKey(monthKey) && isValidId(userId) && isOwner(userId) &&
+        isValidLeaderboardEntry(incoming(), monthKey, userId) &&
+        incoming().userId == existing().userId &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt &&
+        (incoming().xp - existing().xp) <= 300 &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'xp', 'streak', 'completedTasks', 'listed', 'updatedAt'
+        ]);
+
+      allow delete: if isValidMonthKey(monthKey) && isValidId(userId) && isOwner(userId);
+    }
+  }
+}
